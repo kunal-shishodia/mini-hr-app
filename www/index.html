@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simple HR Portal</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --approved: #16a34a;
+      --pending: #d97706;
+      --rejected: #dc2626;
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 1.5rem; }
+    .container { max-width: 960px; margin: 0 auto; }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1.5rem;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+    h1 { margin: 0; font-size: 1.5rem; }
+    .stats { display: flex; gap: 1rem; }
+    .stat-box {
+      background: var(--card);
+      padding: 0.6rem 1rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-size: 0.9rem;
+    }
+    .stat-box strong { display: block; font-size: 1.2rem; color: var(--primary); }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1.4fr;
+      gap: 1.5rem;
+    }
+    @media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.25rem;
+      margin-bottom: 1.5rem;
+    }
+    .card h2 { margin-top: 0; font-size: 1.1rem; border-bottom: 1px solid var(--border); padding-bottom: 0.6rem; }
+
+    form { display: flex; flex-direction: column; gap: 0.75rem; }
+    input, select, button {
+      padding: 0.6rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.95rem;
+    }
+    button {
+      background: var(--primary);
+      color: white;
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: var(--primary-hover); }
+
+    .list-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.75rem 0;
+      border-bottom: 1px solid var(--border);
+      gap: 0.5rem;
+    }
+    .list-item:last-child { border-bottom: none; }
+    .meta { font-size: 0.85rem; color: var(--muted); }
+
+    .badge {
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: white;
+    }
+    .Pending { background: var(--pending); }
+    .Approved { background: var(--approved); }
+    .Rejected { background: var(--rejected); }
+
+    .actions { display: flex; gap: 0.4rem; }
+    .btn-sm { padding: 0.3rem 0.55rem; font-size: 0.8rem; }
+    .btn-approve { background: var(--approved); }
+    .btn-reject { background: var(--rejected); }
+    .btn-del { background: #94a3b8; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Mini HR Desk</h1>
+      <div class="stats">
+        <div class="stat-box"><strong id="emp-count">0</strong>Employees</div>
+        <div class="stat-box"><strong id="pending-count">0</strong>Pending Leaves</div>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div>
+        <div class="card">
+          <h2>Add Employee</h2>
+          <form id="emp-form">
+            <input type="text" id="emp-name" placeholder="Full Name" required />
+            <input type="text" id="emp-role" placeholder="Role (e.g., Frontend Dev)" required />
+            <select id="emp-dept">
+              <option value="Engineering">Engineering</option>
+              <option value="Operations">Operations</option>
+              <option value="HR & Admin">HR & Admin</option>
+              <option value="Sales">Sales</option>
+            </select>
+            <button type="submit">Add to Directory</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>Request Leave</h2>
+          <form id="leave-form">
+            <select id="leave-emp" required>
+              <option value="">Select Employee...</option>
+            </select>
+            <select id="leave-type">
+              <option value="Casual Leave">Casual Leave</option>
+              <option value="Sick Leave">Sick Leave</option>
+              <option value="Paid Time Off">Paid Time Off</option>
+            </select>
+            <input type="date" id="leave-date" required />
+            <button type="submit">Submit Request</button>
+          </form>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <h2>Leave Requests</h2>
+          <div id="leave-list"></div>
+        </div>
+
+        <div class="card">
+          <h2>Employee Directory</h2>
+          <input type="text" id="search-emp" placeholder="Search by name or role..." style="width:100%; margin-bottom:0.75rem;" />
+          <div id="emp-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let employees = JSON.parse(localStorage.getItem('hr_employees')) || [
+      { id: 1, name: 'Aarav Sharma', role: 'Software Engineer', dept: 'Engineering' },
+      { id: 2, name: 'Priya Verma', role: 'HR Coordinator', dept: 'HR & Admin' }
+    ];
+    let leaves = JSON.parse(localStorage.getItem('hr_leaves')) || [
+      { id: 101, empName: 'Aarav Sharma', type: 'Casual Leave', date: '2026-12-31', status: 'Pending' }
+    ];
+
+    function save() {
+      localStorage.setItem('hr_employees', JSON.stringify(employees));
+      localStorage.setItem('hr_leaves', JSON.stringify(leaves));
+      render();
+    }
+
+    function render() {
+      const query = document.getElementById('search-emp').value.toLowerCase();
+
+      document.getElementById('emp-count').textContent = employees.length;
+      document.getElementById('pending-count').textContent =
+        leaves.filter(l => l.status === 'Pending').length;
+
+      const select = document.getElementById('leave-emp');
+      select.innerHTML = '<option value="">Select Employee...</option>' +
+        employees.map(e => `<option value="${e.name}">${e.name}</option>`).join('');
+
+      const empList = document.getElementById('emp-list');
+      const filtered = employees.filter(e =>
+        e.name.toLowerCase().includes(query) || e.role.toLowerCase().includes(query)
+      );
+      empList.innerHTML = filtered.length ? filtered.map(e => `
+        <div class="list-item">
+          <div>
+            <strong>${e.name}</strong>
+            <div class="meta">${e.role} • ${e.dept}</div>
+          </div>
+          <button class="btn-sm btn-del" onclick="removeEmp(${e.id})">Remove</button>
+        </div>
+      `).join('') : '<div class="meta">No matching employees.</div>';
+
+      const leaveList = document.getElementById('leave-list');
+      leaveList.innerHTML = leaves.length ? leaves.map(l => `
+        <div class="list-item">
+          <div>
+            <strong>${l.empName}</strong> <span class="badge ${l.status}">${l.status}</span>
+            <div class="meta">${l.type} • ${l.date}</div>
+          </div>
+          <div class="actions">
+            ${l.status === 'Pending' ? `
+              <button class="btn-sm btn-approve" onclick="updateLeave(${l.id}, 'Approved')">Approve</button>
+              <button class="btn-sm btn-reject" onclick="updateLeave(${l.id}, 'Rejected')">Reject</button>
+            ` : ''}
+          </div>
+        </div>
+      `).join('') : '<div class="meta">No leave requests yet.</div>';
+    }
+
+    document.getElementById('emp-form').addEventListener('submit', e => {
+      e.preventDefault();
+      employees.push({
+        id: Date.now(),
+        name: document.getElementById('emp-name').value.trim(),
+        role: document.getElementById('emp-role').value.trim(),
+        dept: document.getElementById('emp-dept').value
+      });
+      e.target.reset();
+      save();
+    });
+
+    document.getElementById('leave-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const empName = document.getElementById('leave-emp').value;
+      if (!empName) return;
+      leaves.unshift({
+        id: Date.now(),
+        empName,
+        type: document.getElementById('leave-type').value,
+        date: document.getElementById('leave-date').value,
+        status: 'Pending'
+      });
+      e.target.reset();
+      save();
+    });
+
+    function removeEmp(id) {
+      employees = employees.filter(e => e.id !== id);
+      save();
+    }
+
+    function updateLeave(id, status) {
+      const item = leaves.find(l => l.id === id);
+      if (item) item.status = status;
+      save();
+    }
+
+    document.getElementById('search-emp').addEventListener('input', render);
+    render();
+  </script>
+</body>
+</html>
