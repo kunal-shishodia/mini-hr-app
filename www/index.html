@@ -2,262 +2,850 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Simple HR Portal</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="theme-color" content="#1e3a8a" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0b1220" media="(prefers-color-scheme: dark)" />
+  <!-- No remote resources, no network. If you use Capacitor live-reload, add your dev server to connect-src/default-src. -->
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+  <title>Mini HR Desk</title>
   <style>
     :root {
-      --bg: #f4f6f9;
+      color-scheme: light dark;
+      --bg: #f1f5f9;
       --card: #ffffff;
-      --primary: #2563eb;
-      --primary-hover: #1d4ed8;
-      --text: #1e293b;
-      --muted: #64748b;
+      --field: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
       --border: #e2e8f0;
-      --approved: #16a34a;
-      --pending: #d97706;
-      --rejected: #dc2626;
+      --header: #1e3a8a;
+      --primary: #2563eb;
+      --accent: #2563eb;
+      --approved: #15803d;
+      --pending: #b45309;
+      --rejected: #b91c1c;
+      --leave: #6d28d9;
+      --unmarked: #64748b;
+      --whatsapp: #0b7f3f;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1220;
+        --card: #121a2b;
+        --field: #0f1626;
+        --text: #e5e7eb;
+        --muted: #a3b0c5;
+        --border: #243049;
+        --header: #111c3a;
+        --accent: #60a5fa;
+        --shadow: none;
+      }
     }
 
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--text); padding: 1.5rem; }
-    .container { max-width: 960px; margin: 0 auto; }
+    *, *::before, *::after { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      padding-bottom: calc(84px + env(safe-area-inset-bottom));
+      -webkit-tap-highlight-color: transparent;
+    }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+    .skip-link { position: absolute; left: -999px; top: 0; background: var(--card); padding: .5rem 1rem; z-index: 300; }
+    .skip-link:focus { left: 0; }
+    [hidden] { display: none !important; }
 
-    header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 1.5rem;
-      flex-wrap: wrap;
-      gap: 1rem;
+    /* ---------- Header ---------- */
+    .app-header {
+      background: var(--header);
+      color: #fff;
+      padding: calc(1rem + env(safe-area-inset-top)) calc(1.25rem + env(safe-area-inset-right)) 1.25rem calc(1.25rem + env(safe-area-inset-left));
+      border-radius: 0 0 18px 18px;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18);
     }
-    h1 { margin: 0; font-size: 1.5rem; }
-    .stats { display: flex; gap: 1rem; }
-    .stat-box {
-      background: var(--card);
-      padding: 0.6rem 1rem;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      font-size: 0.9rem;
-    }
-    .stat-box strong { display: block; font-size: 1.2rem; color: var(--primary); }
+    .header-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; gap: .75rem; }
+    .header-top h1 { margin: 0; font-size: 1.3rem; font-weight: 700; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; }
+    .stat { background: rgba(255, 255, 255, .13); padding: .6rem .4rem; border-radius: 10px; text-align: center; font-size: .75rem; color: #dbeafe; }
+    .stat strong { display: block; font-size: 1.35rem; color: #fff; line-height: 1.2; }
 
-    .grid {
-      display: grid;
-      grid-template-columns: 1fr 1.4fr;
-      gap: 1.5rem;
+    .container {
+      max-width: 720px; margin: 0 auto;
+      padding: 1rem calc(1rem + env(safe-area-inset-right)) 1rem calc(1rem + env(safe-area-inset-left));
     }
-    @media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
 
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 1.25rem;
-      margin-bottom: 1.5rem;
-    }
-    .card h2 { margin-top: 0; font-size: 1.1rem; border-bottom: 1px solid var(--border); padding-bottom: 0.6rem; }
+    /* ---------- Cards, rows ---------- */
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 1.1rem; margin-bottom: 1rem; box-shadow: var(--shadow); }
+    .card h2 { margin: 0 0 .85rem; font-size: 1.05rem; }
+    .card-head { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin-bottom: .6rem; flex-wrap: wrap; }
+    .card-head h2 { margin: 0; }
+    .row { padding: .8rem 0; border-bottom: 1px solid var(--border); }
+    .row:last-child { border-bottom: 0; padding-bottom: 0; }
+    .row-head { display: flex; justify-content: space-between; align-items: flex-start; gap: .5rem; }
+    .name { font-weight: 600; overflow-wrap: anywhere; }
+    .meta { font-size: .85rem; color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; }
+    .empty { text-align: center; color: var(--muted); padding: 1.25rem .5rem; }
+    .empty strong { display: block; color: var(--text); margin-bottom: .2rem; }
+    .summary { font-size: .85rem; color: var(--muted); margin: .25rem 0 .5rem; }
 
-    form { display: flex; flex-direction: column; gap: 0.75rem; }
-    input, select, button {
-      padding: 0.6rem 0.75rem;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      font-size: 0.95rem;
-    }
-    button {
-      background: var(--primary);
-      color: white;
-      border: none;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    button:hover { background: var(--primary-hover); }
+    .badge { display: inline-block; padding: .18rem .55rem; border-radius: 999px; font-size: .74rem; font-weight: 700; color: #fff; white-space: nowrap; }
+    .badge.Pending { background: var(--pending); }
+    .badge.Approved, .badge.Present { background: var(--approved); }
+    .badge.Rejected, .badge.Absent { background: var(--rejected); }
+    .badge.OnLeave { background: var(--leave); }
+    .badge.Unmarked { background: var(--unmarked); }
 
-    .list-item {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 0.75rem 0;
-      border-bottom: 1px solid var(--border);
-      gap: 0.5rem;
+    /* ---------- Forms & buttons ---------- */
+    form { display: flex; flex-direction: column; gap: .75rem; }
+    .field { display: flex; flex-direction: column; gap: .3rem; }
+    .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+    label { font-size: .82rem; font-weight: 600; color: var(--muted); }
+    .hint { font-size: .78rem; color: var(--muted); }
+    input, select {
+      width: 100%; min-height: 44px; padding: .55rem .75rem;
+      border: 1px solid var(--border); border-radius: 10px;
+      background: var(--field); font-size: 1rem;
     }
-    .list-item:last-child { border-bottom: none; }
-    .meta { font-size: 0.85rem; color: var(--muted); }
+    input[type="date"] { min-width: 0; }
 
-    .badge {
-      padding: 0.2rem 0.55rem;
-      border-radius: 999px;
-      font-size: 0.75rem;
-      font-weight: 600;
-      color: white;
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: .4rem;
+      min-height: 44px; padding: .5rem .95rem; border-radius: 10px;
+      border: 1px solid transparent; background: var(--primary); color: #fff;
+      font-weight: 600; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none;
     }
-    .Pending { background: var(--pending); }
-    .Approved { background: var(--approved); }
-    .Rejected { background: var(--rejected); }
+    .btn:active { transform: scale(.98); }
+    .btn:disabled { opacity: .55; cursor: not-allowed; }
+    .btn.sm { min-height: 40px; padding: .3rem .7rem; font-size: .85rem; border-radius: 8px; }
+    .btn.block { width: 100%; }
+    .btn.ghost { background: transparent; color: var(--text); border-color: var(--border); }
+    .btn.approve { background: var(--approved); }
+    .btn.reject, .btn.danger { background: var(--rejected); }
+    .btn.wa { background: var(--whatsapp); }
+    .btn.on-dark { background: rgba(255, 255, 255, .16); border-color: rgba(255, 255, 255, .4); }
+    .btn.icon { min-width: 44px; padding: .5rem; }
+    .actions { display: flex; gap: .4rem; flex-wrap: wrap; margin-top: .6rem; }
 
-    .actions { display: flex; gap: 0.4rem; }
-    .btn-sm { padding: 0.3rem 0.55rem; font-size: 0.8rem; }
-    .btn-approve { background: var(--approved); }
-    .btn-reject { background: var(--rejected); }
-    .btn-del { background: #94a3b8; }
+    .seg { display: flex; gap: .5rem; margin-top: .6rem; }
+    .seg button {
+      flex: 1; min-height: 44px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--field); font-weight: 600; cursor: pointer; touch-action: manipulation;
+    }
+    .seg button[aria-pressed="true"] { color: #fff; border-color: transparent; }
+    .seg button.Present[aria-pressed="true"] { background: var(--approved); }
+    .seg button.Absent[aria-pressed="true"] { background: var(--rejected); }
+
+    .date-nav { display: flex; gap: .4rem; align-items: center; margin-bottom: .6rem; }
+    .date-nav input { flex: 1; }
+    .chips { display: flex; gap: .4rem; flex-wrap: wrap; margin-bottom: .5rem; }
+    .chip {
+      min-height: 40px; padding: .3rem .8rem; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--field); font-size: .85rem; font-weight: 600; cursor: pointer;
+    }
+    .chip[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+    /* ---------- Panels & bottom nav ---------- */
+    .bottom-nav {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 100;
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      background: var(--card); border-top: 1px solid var(--border);
+      padding: .4rem env(safe-area-inset-right) calc(.4rem + env(safe-area-inset-bottom)) env(safe-area-inset-left);
+      box-shadow: 0 -2px 10px rgba(0, 0, 0, .06);
+    }
+    .nav-btn {
+      position: relative; background: none; border: 0; color: var(--muted);
+      font-size: .78rem; font-weight: 600; min-height: 52px; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+      touch-action: manipulation; user-select: none; -webkit-user-select: none;
+    }
+    .nav-btn[aria-selected="true"] { color: var(--accent); }
+    .nav-btn svg, .btn svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .nav-badge {
+      position: absolute; top: 2px; left: calc(50% + 8px); min-width: 18px; height: 18px; padding: 0 5px;
+      border-radius: 9px; background: var(--rejected); color: #fff; font-size: .68rem; line-height: 18px; text-align: center;
+    }
+
+    /* ---------- Dialog & toasts ---------- */
+    dialog { width: min(92vw, 420px); padding: 0; border: 1px solid var(--border); border-radius: 16px; background: var(--card); color: var(--text); }
+    dialog::backdrop { background: rgba(2, 6, 23, .6); }
+    .dlg-inner { padding: 1.1rem; display: flex; flex-direction: column; gap: .75rem; }
+    .dlg-inner h2 { margin: 0; font-size: 1.1rem; }
+    .dlg-inner p { margin: 0; color: var(--muted); }
+    .dlg-inner textarea { width: 100%; min-height: 140px; border: 1px solid var(--border); border-radius: 10px; background: var(--field); padding: .6rem; font: .8rem/1.4 ui-monospace, monospace; }
+    .dlg-actions { display: flex; gap: .5rem; justify-content: flex-end; flex-wrap: wrap; }
+    .menu-list { display: flex; flex-direction: column; gap: .5rem; }
+    .menu-list .btn { justify-content: flex-start; }
+    .menu-list input[type="file"] { display: none; }
+
+    #toasts { position: fixed; left: 0; right: 0; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 250; display: flex; flex-direction: column; align-items: center; gap: .4rem; pointer-events: none; padding: 0 1rem; }
+    .toast { background: #0f172a; color: #fff; padding: .6rem 1rem; border-radius: 10px; font-size: .9rem; max-width: 460px; box-shadow: 0 4px 14px rgba(0, 0, 0, .3); animation: pop .18s ease-out; }
+    .toast.error { background: var(--rejected); }
+    .toast.success { background: var(--approved); }
+    @keyframes pop { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
   </style>
 </head>
 <body>
-  <div class="container">
-    <header>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <noscript><p style="padding:1rem">Mini HR Desk needs JavaScript to run.</p></noscript>
+
+  <header class="app-header">
+    <div class="header-top">
       <h1>Mini HR Desk</h1>
-      <div class="stats">
-        <div class="stat-box"><strong id="emp-count">0</strong>Employees</div>
-        <div class="stat-box"><strong id="pending-count">0</strong>Pending Leaves</div>
-      </div>
-    </header>
-
-    <div class="grid">
-      <div>
-        <div class="card">
-          <h2>Add Employee</h2>
-          <form id="emp-form">
-            <input type="text" id="emp-name" placeholder="Full Name" required />
-            <input type="text" id="emp-role" placeholder="Role (e.g., Frontend Dev)" required />
-            <select id="emp-dept">
-              <option value="Engineering">Engineering</option>
-              <option value="Operations">Operations</option>
-              <option value="HR & Admin">HR & Admin</option>
-              <option value="Sales">Sales</option>
-            </select>
-            <button type="submit">Add to Directory</button>
-          </form>
-        </div>
-
-        <div class="card">
-          <h2>Request Leave</h2>
-          <form id="leave-form">
-            <select id="leave-emp" required>
-              <option value="">Select Employee...</option>
-            </select>
-            <select id="leave-type">
-              <option value="Casual Leave">Casual Leave</option>
-              <option value="Sick Leave">Sick Leave</option>
-              <option value="Paid Time Off">Paid Time Off</option>
-            </select>
-            <input type="date" id="leave-date" required />
-            <button type="submit">Submit Request</button>
-          </form>
-        </div>
-      </div>
-
-      <div>
-        <div class="card">
-          <h2>Leave Requests</h2>
-          <div id="leave-list"></div>
-        </div>
-
-        <div class="card">
-          <h2>Employee Directory</h2>
-          <input type="text" id="search-emp" placeholder="Search by name or role..." style="width:100%; margin-bottom:0.75rem;" />
-          <div id="emp-list"></div>
-        </div>
-      </div>
+      <button type="button" class="btn sm on-dark" data-action="open-data">Export / Backup</button>
     </div>
-  </div>
+    <div class="stats" role="group" aria-label="Summary">
+      <div class="stat"><strong id="stat-total">0</strong>Total staff</div>
+      <div class="stat"><strong id="stat-present">0</strong>Present today</div>
+      <div class="stat"><strong id="stat-pending">0</strong>Pending leaves</div>
+    </div>
+  </header>
+
+  <main id="main" class="container">
+
+    <!-- ATTENDANCE -->
+    <section id="panel-attendance" role="tabpanel" aria-labelledby="tab-attendance" tabindex="-1">
+      <div class="card">
+        <div class="card-head"><h2>Daily attendance</h2></div>
+        <div class="date-nav">
+          <button type="button" class="btn ghost icon" data-action="date-prev" aria-label="Previous day">&#8249;</button>
+          <input type="date" id="att-date" aria-label="Attendance date" required />
+          <button type="button" class="btn ghost icon" data-action="date-next" aria-label="Next day">&#8250;</button>
+          <button type="button" class="btn ghost" data-action="date-today">Today</button>
+        </div>
+        <div class="summary" id="att-summary" aria-live="polite"></div>
+        <button type="button" class="btn ghost block" id="btn-all-present" data-action="mark-all">Mark all unmarked as present</button>
+        <div id="att-list"></div>
+      </div>
+    </section>
+
+    <!-- LEAVES -->
+    <section id="panel-leaves" role="tabpanel" aria-labelledby="tab-leaves" tabindex="-1" hidden>
+      <div class="card">
+        <h2>Request leave</h2>
+        <form id="leave-form" novalidate>
+          <div class="field">
+            <label for="leave-emp">Employee</label>
+            <select id="leave-emp" required></select>
+          </div>
+          <div class="field">
+            <label for="leave-type">Leave type</label>
+            <select id="leave-type"></select>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="leave-from">From</label>
+              <input type="date" id="leave-from" required />
+            </div>
+            <div class="field">
+              <label for="leave-to">To (optional)</label>
+              <input type="date" id="leave-to" />
+            </div>
+          </div>
+          <button type="submit" class="btn block">Submit leave request</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>Leave history</h2></div>
+        <div class="chips" id="leave-filters" role="group" aria-label="Filter leave requests"></div>
+        <div id="leave-list"></div>
+      </div>
+    </section>
+
+    <!-- STAFF -->
+    <section id="panel-staff" role="tabpanel" aria-labelledby="tab-staff" tabindex="-1" hidden>
+      <div class="card">
+        <h2 id="emp-form-title">Add new employee</h2>
+        <form id="emp-form" novalidate>
+          <div class="field">
+            <label for="emp-name">Full name</label>
+            <input type="text" id="emp-name" maxlength="60" autocomplete="off" required />
+          </div>
+          <div class="field">
+            <label for="emp-role">Role</label>
+            <input type="text" id="emp-role" maxlength="60" autocomplete="off" placeholder="e.g. Sales Executive" required />
+          </div>
+          <div class="field">
+            <label for="emp-dept">Department</label>
+            <select id="emp-dept"></select>
+          </div>
+          <div class="field">
+            <label for="emp-phone">WhatsApp number (optional)</label>
+            <input type="tel" id="emp-phone" inputmode="tel" autocomplete="off" placeholder="e.g. 919876543210" />
+            <span class="hint">Digits with country code, no + or spaces needed.</span>
+          </div>
+          <button type="submit" class="btn block" id="emp-submit">Add to directory</button>
+          <button type="button" class="btn ghost block" id="emp-cancel" data-action="emp-cancel" hidden>Cancel editing</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>Staff directory</h2><span class="meta" id="staff-count"></span></div>
+        <input type="search" id="search-emp" aria-label="Search staff by name, role, department or phone" placeholder="Search name, role, department&hellip;" style="margin-bottom:.5rem" />
+        <div id="emp-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav" role="tablist" aria-label="Sections">
+    <button type="button" class="nav-btn" role="tab" id="tab-attendance" aria-controls="panel-attendance" aria-selected="true" data-action="tab" data-id="attendance">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16 9.8"/></svg>
+      <span>Attendance</span>
+    </button>
+    <button type="button" class="nav-btn" role="tab" id="tab-leaves" aria-controls="panel-leaves" aria-selected="false" tabindex="-1" data-action="tab" data-id="leaves">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg>
+      <span>Leaves</span>
+      <span class="nav-badge" id="nav-pending" hidden></span>
+    </button>
+    <button type="button" class="nav-btn" role="tab" id="tab-staff" aria-controls="panel-staff" aria-selected="false" tabindex="-1" data-action="tab" data-id="staff">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.6-3 3-4.8 5.5-4.8s4.9 1.8 5.5 4.8"/><circle cx="17" cy="9.5" r="2.4"/><path d="M16.5 14.4c2.3 0 4 1.4 4.5 3.6"/></svg>
+      <span>Staff</span>
+    </button>
+  </nav>
+
+  <dialog id="dialog" aria-modal="true"></dialog>
+  <div id="toasts" role="status" aria-live="polite"></div>
 
   <script>
-    let employees = JSON.parse(localStorage.getItem('hr_employees')) || [
-      { id: 1, name: 'Aarav Sharma', role: 'Software Engineer', dept: 'Engineering' },
-      { id: 2, name: 'Priya Verma', role: 'HR Coordinator', dept: 'HR & Admin' }
-    ];
-    let leaves = JSON.parse(localStorage.getItem('hr_leaves')) || [
-      { id: 101, empName: 'Aarav Sharma', type: 'Casual Leave', date: '2026-12-31', status: 'Pending' }
-    ];
+  (() => {
+    'use strict';
 
-    function save() {
-      localStorage.setItem('hr_employees', JSON.stringify(employees));
-      localStorage.setItem('hr_leaves', JSON.stringify(leaves));
+    /* =========================================================
+       Helpers
+       ========================================================= */
+    const $ = (sel, root = document) => root.querySelector(sel);
+
+    // Safe DOM builder: user text always goes through textContent / text nodes, never innerHTML.
+    function h(tag, props, ...kids) {
+      const el = document.createElement(tag);
+      for (const k in props || {}) {
+        const v = props[k];
+        if (v == null || v === false) continue;
+        if (k === 'class') el.className = v;
+        else if (k === 'text') el.textContent = v;
+        else if (k.startsWith('data-') || k.startsWith('aria-') || k === 'role') el.setAttribute(k, v === true ? '' : v);
+        else if (k in el) el[k] = v;
+        else el.setAttribute(k, v === true ? '' : v);
+      }
+      el.append(...kids.flat().filter(x => x != null && x !== false));
+      return el;
+    }
+
+    const pad = n => String(n).padStart(2, '0');
+    const toISO = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;   // local date, not UTC
+    const parseISO = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+    const isISO = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(parseISO(s).getTime());
+    const addDays = (s, n) => { const d = parseISO(s); d.setDate(d.getDate() + n); return toISO(d); };
+    const dayCount = (a, b) => Math.round((parseISO(b) - parseISO(a)) / 864e5) + 1;
+    const dateFmt = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+    const fmtDate = s => dateFmt.format(parseISO(s));
+    const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
+    const str = (v, max = 80) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+    const digits = v => String(v ?? '').replace(/\D/g, '').replace(/^00/, '');
+    const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+    const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+    /* =========================================================
+       Constants & state
+       ========================================================= */
+    const STORE_KEY = 'minihr.v2';
+    const LEGACY_KEYS = { employees: 'hr_employees', leaves: 'hr_leaves', attendance: 'hr_attendance' };
+    const DEPTS = ['Engineering', 'Operations', 'HR & Admin', 'Sales'];
+    const LEAVE_TYPES = ['Casual Leave', 'Sick Leave', 'Paid Time Off'];
+    const LEAVE_STATUSES = ['Pending', 'Approved', 'Rejected'];
+    const MARKS = ['Present', 'Absent'];
+    const TABS = ['attendance', 'leaves', 'staff'];
+
+    let today = toISO(new Date());
+    const ui = { tab: 'attendance', leaveFilter: 'All', search: '', editingId: null };
+
+    const storage = (() => {
+      try { const k = '__minihr_test'; localStorage.setItem(k, '1'); localStorage.removeItem(k); return localStorage; }
+      catch { return null; }
+    })();
+    const readKey = key => { try { const raw = storage && storage.getItem(key); return raw ? JSON.parse(raw) : null; } catch { return null; } };
+
+    /* Validate/normalise anything that comes from storage or a backup file. */
+    function sanitize(raw) {
+      const out = { employees: [], leaves: [], attendance: {} };
+      const seen = new Set();
+      for (const e of Array.isArray(raw && raw.employees) ? raw.employees : []) {
+        const name = str(e && e.name, 60);
+        const id = String((e && e.id) ?? uid());
+        if (!name || seen.has(id)) continue;
+        seen.add(id);
+        out.employees.push({ id, name, role: str(e.role, 60), dept: str(e.dept, 40) || DEPTS[0], phone: digits(e.phone) });
+      }
+      const byName = new Map(out.employees.map(e => [e.name.toLowerCase(), e.id]));
+      for (const l of Array.isArray(raw && raw.leaves) ? raw.leaves : []) {
+        const empId = l && l.empId != null ? String(l.empId) : byName.get(str(l && l.empName).toLowerCase());
+        const from = isISO(l && (l.from || l.date)) ? (l.from || l.date) : null;      // old format used a single "date"
+        if (!from || !out.employees.some(e => e.id === empId)) continue;
+        let to = isISO(l.to) ? l.to : from;
+        if (to < from) to = from;
+        out.leaves.push({
+          id: String(l.id ?? uid()), empId, type: str(l.type, 40) || LEAVE_TYPES[0], from, to,
+          status: LEAVE_STATUSES.includes(l.status) ? l.status : 'Pending', createdAt: Number(l.createdAt) || Date.now()
+        });
+      }
+      const att = raw && typeof raw.attendance === 'object' && raw.attendance ? raw.attendance : {};
+      for (const date of Object.keys(att)) {
+        if (!isISO(date) || !att[date] || typeof att[date] !== 'object') continue;
+        for (const id of Object.keys(att[date])) {
+          if (MARKS.includes(att[date][id]) && seen.has(id)) (out.attendance[date] = out.attendance[date] || {})[id] = att[date][id];
+        }
+      }
+      return out;
+    }
+
+    function seedData() {
+      const a = { id: uid(), name: 'Aarav Sharma', role: 'Software Engineer', dept: 'Engineering', phone: '' };
+      const b = { id: uid(), name: 'Priya Verma', role: 'HR Coordinator', dept: 'HR & Admin', phone: '' };
+      return { employees: [a, b], attendance: {},
+        leaves: [{ id: uid(), empId: a.id, type: 'Casual Leave', from: today, to: today, status: 'Pending', createdAt: Date.now() }] };
+    }
+
+    function load() {
+      const current = readKey(STORE_KEY);
+      if (current) return sanitize(current);
+      const legacy = { employees: readKey(LEGACY_KEYS.employees), leaves: readKey(LEGACY_KEYS.leaves), attendance: readKey(LEGACY_KEYS.attendance) };
+      if (legacy.employees || legacy.leaves || legacy.attendance) return sanitize(legacy);   // migrate the old version's data
+      return seedData();
+    }
+
+    let data = load();
+    let warned = false;
+    function persist() {
+      const warn = msg => { if (!warned) { warned = true; toast(msg, 'error'); } };
+      if (!storage) return warn('Storage is unavailable. Changes will be lost when the app closes.');
+      try { storage.setItem(STORE_KEY, JSON.stringify(data)); }
+      catch { warn('Could not save. Device storage may be full.'); }
+    }
+    const commit = () => { persist(); render(); };
+
+    /* =========================================================
+       Selectors / domain helpers
+       ========================================================= */
+    const empById = id => data.employees.find(e => e.id === id);
+    const sortedEmployees = () => [...data.employees].sort((a, b) => a.name.localeCompare(b.name));
+    const attDate = () => { const v = $('#att-date').value; return isISO(v) ? v : today; };
+    const isOnLeave = (empId, date) => data.leaves.some(l => l.empId === empId && l.status === 'Approved' && l.from <= date && date <= l.to);
+    function statusFor(empId, date) {
+      const mark = data.attendance[date] && data.attendance[date][empId];
+      return mark || (isOnLeave(empId, date) ? 'On Leave' : 'Unmarked');
+    }
+    const rangeLabel = l => (l.from === l.to ? fmtDate(l.from) : `${fmtDate(l.from)} \u2192 ${fmtDate(l.to)} (${plural(dayCount(l.from, l.to), 'day')})`);
+    const leaveConflict = (empId, from, to) => data.leaves.find(l => l.empId === empId && l.status !== 'Rejected' && l.from <= to && from <= l.to);
+
+    /* =========================================================
+       UI primitives: toast, dialog, external links
+       ========================================================= */
+    function toast(msg, type = 'info') {
+      const box = $('#toasts');
+      while (box.children.length >= 3) box.firstChild.remove();
+      const t = h('div', { class: `toast ${type}`, text: msg });
+      box.append(t);
+      setTimeout(() => t.remove(), 3400);
+    }
+
+    const dlg = $('#dialog');
+    dlg.addEventListener('click', e => {
+      const btn = e.target.closest('[data-value]');
+      if (btn) dlg.close(btn.dataset.value);
+      else if (e.target === dlg) dlg.close('');
+    });
+    function showDialog({ title, body, actions }) {
+      const inner = h('div', { class: 'dlg-inner' },
+        h('h2', { id: 'dlg-title', text: title }), body,
+        actions && actions.length
+          ? h('div', { class: 'dlg-actions' }, ...actions.map(a => h('button', { type: 'button', class: `btn ${a.cls || ''}`, 'data-value': a.value, text: a.label })))
+          : null);
+      dlg.replaceChildren(inner);
+      dlg.setAttribute('aria-labelledby', 'dlg-title');
+      return new Promise(resolve => {
+        const onClose = () => { dlg.removeEventListener('close', onClose); resolve(dlg.returnValue || ''); };
+        dlg.returnValue = '';
+        dlg.addEventListener('close', onClose);
+        dlg.showModal();
+      });
+    }
+    async function confirmDialog(title, message, confirmLabel = 'Confirm', danger = false) {
+      if (typeof dlg.showModal !== 'function') return window.confirm(`${title}\n\n${message}`);
+      const v = await showDialog({ title, body: h('p', { text: message }),
+        actions: [{ label: 'Cancel', value: '', cls: 'ghost' }, { label: confirmLabel, value: 'yes', cls: danger ? 'danger' : '' }] });
+      return v === 'yes';
+    }
+
+    function openExternal(url) {
+      const cap = window.Capacitor;
+      const browser = cap && cap.Plugins && cap.Plugins.Browser;
+      if (browser && browser.open) { browser.open({ url }); return; }
+      const w = window.open(url, '_blank', 'noopener');            // Capacitor hands this to the system (WhatsApp / browser)
+      if (!w) toast('Could not open the link. Please allow pop-ups.', 'error');
+    }
+    const waLink = (phone, text) => `https://wa.me/${digits(phone)}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
+
+    /* =========================================================
+       Rendering
+       ========================================================= */
+    const badge = status => h('span', { class: `badge ${status.replace(/\s/g, '')}`, text: status });
+    const emptyState = (title, hint) => h('div', { class: 'empty' }, h('strong', { text: title }), hint || '');
+
+    function renderStats() {
+      $('#stat-total').textContent = data.employees.length;
+      $('#stat-present').textContent = data.employees.filter(e => statusFor(e.id, today) === 'Present').length;
+      const pending = data.leaves.filter(l => l.status === 'Pending').length;
+      $('#stat-pending').textContent = pending;
+      const nb = $('#nav-pending');
+      nb.hidden = pending === 0;
+      nb.textContent = pending > 99 ? '99+' : pending;
+    }
+
+    function renderAttendance() {
+      const date = attDate();
+      const list = $('#att-list');
+      const counts = { Present: 0, Absent: 0, 'On Leave': 0, Unmarked: 0 };
+      const frag = document.createDocumentFragment();
+      for (const e of sortedEmployees()) {
+        const st = statusFor(e.id, date);
+        counts[st]++;
+        const mark = data.attendance[date] && data.attendance[date][e.id];
+        const seg = status => h('button', { type: 'button', class: status, 'aria-pressed': String(mark === status),
+          'data-action': 'mark', 'data-id': e.id, 'data-status': status, text: status });
+        frag.append(h('div', { class: 'row' },
+          h('div', { class: 'row-head' },
+            h('div', {}, h('div', { class: 'name', text: e.name }), h('div', { class: 'meta', text: `${e.role || '\u2014'} \u00b7 ${e.dept}` })),
+            badge(st)),
+          h('div', { class: 'seg', role: 'group', 'aria-label': `Attendance for ${e.name}` }, seg('Present'), seg('Absent'))));
+      }
+      list.replaceChildren(data.employees.length ? frag : emptyState('No employees yet', 'Add your team in the Staff tab.'));
+      $('#att-summary').textContent = `${date === today ? 'Today' : fmtDate(date)}: ${counts.Present} present \u00b7 ${counts.Absent} absent \u00b7 ${counts['On Leave']} on leave \u00b7 ${counts.Unmarked} unmarked`;
+      $('#btn-all-present').disabled = counts.Unmarked === 0;
+    }
+
+    function renderLeaves() {
+      const sel = $('#leave-emp'), prev = sel.value;
+      sel.replaceChildren(h('option', { value: '', text: 'Select employee\u2026' }), ...sortedEmployees().map(e => h('option', { value: e.id, text: e.name })));
+      sel.value = data.employees.some(e => e.id === prev) ? prev : '';
+
+      const counts = { All: data.leaves.length };
+      for (const s of LEAVE_STATUSES) counts[s] = data.leaves.filter(l => l.status === s).length;
+      $('#leave-filters').replaceChildren(...['All', ...LEAVE_STATUSES].map(f =>
+        h('button', { type: 'button', class: 'chip', 'aria-pressed': String(ui.leaveFilter === f), 'data-action': 'leave-filter', 'data-id': f, text: `${f} (${counts[f]})` })));
+
+      const items = data.leaves.filter(l => ui.leaveFilter === 'All' || l.status === ui.leaveFilter)
+        .sort((a, b) => b.from.localeCompare(a.from) || b.createdAt - a.createdAt);
+      const frag = document.createDocumentFragment();
+      for (const l of items) {
+        const emp = empById(l.empId); if (!emp) continue;
+        const btn = (cls, label, action, aria) => h('button', { type: 'button', class: `btn sm ${cls}`, 'data-action': action, 'data-id': l.id, 'aria-label': `${aria} for ${emp.name}`, text: label });
+        frag.append(h('div', { class: 'row' },
+          h('div', { class: 'row-head' },
+            h('div', {}, h('div', { class: 'name', text: emp.name }), h('div', { class: 'meta', text: `${l.type} \u00b7 ${rangeLabel(l)}` })),
+            badge(l.status)),
+          h('div', { class: 'actions' },
+            l.status === 'Pending'
+              ? [btn('approve', 'Approve', 'leave-approve', 'Approve leave'), btn('reject', 'Reject', 'leave-reject', 'Reject leave')]
+              : btn('ghost', 'Reopen', 'leave-reopen', 'Reopen leave'),
+            btn('wa', 'WhatsApp', 'leave-notify', 'Send WhatsApp message'),
+            btn('ghost', 'Delete', 'leave-delete', 'Delete leave request'))));
+      }
+      $('#leave-list').replaceChildren(items.length ? frag : emptyState('No leave requests', ui.leaveFilter === 'All' ? 'Submitted requests will appear here.' : 'Try another filter.'));
+    }
+
+    function renderStaff() {
+      const q = ui.search.toLowerCase();
+      const items = sortedEmployees().filter(e => !q || [e.name, e.role, e.dept, e.phone].some(v => String(v).toLowerCase().includes(q)));
+      $('#staff-count').textContent = q ? `${items.length} of ${data.employees.length}` : plural(data.employees.length, 'person').replace('persons', 'people');
+      const frag = document.createDocumentFragment();
+      for (const e of items) {
+        const btn = (cls, label, action, aria) => h('button', { type: 'button', class: `btn sm ${cls}`, 'data-action': action, 'data-id': e.id, 'aria-label': `${aria} ${e.name}`, text: label });
+        frag.append(h('div', { class: 'row' },
+          h('div', { class: 'name', text: e.name }),
+          h('div', { class: 'meta', text: `${e.role || '\u2014'} \u00b7 ${e.dept}${e.phone ? ` \u00b7 +${e.phone}` : ''}` }),
+          h('div', { class: 'actions' },
+            btn('ghost', 'Edit', 'emp-edit', 'Edit'),
+            e.phone ? btn('wa', 'WhatsApp', 'emp-chat', 'Open WhatsApp chat with') : null,
+            btn('ghost', 'Delete', 'emp-delete', 'Delete'))));
+      }
+      $('#emp-list').replaceChildren(items.length ? frag : emptyState(q ? 'No matches' : 'No employees yet', q ? 'Try a different search.' : 'Use the form above to add one.'));
+    }
+
+    function render() { renderStats(); renderAttendance(); renderLeaves(); renderStaff(); }
+
+    /* =========================================================
+       Tabs
+       ========================================================= */
+    function switchTab(name, focus = false) {
+      if (!TABS.includes(name)) return;
+      ui.tab = name;
+      for (const t of TABS) {
+        const on = t === name, tab = $('#tab-' + t);
+        tab.setAttribute('aria-selected', String(on));
+        tab.tabIndex = on ? 0 : -1;
+        $('#panel-' + t).hidden = !on;
+      }
+      if (focus) $('#tab-' + name).focus();
+      window.scrollTo({ top: 0 });
+    }
+    $('.bottom-nav').addEventListener('keydown', e => {
+      const i = TABS.indexOf(ui.tab);
+      const next = { ArrowRight: (i + 1) % 3, ArrowLeft: (i + 2) % 3, Home: 0, End: 2 }[e.key];
+      if (next !== undefined) { e.preventDefault(); switchTab(TABS[next], true); }
+    });
+
+    /* =========================================================
+       Actions (event delegation - no inline handlers)
+       ========================================================= */
+    function setMark(empId, status) {
+      const date = attDate();
+      const day = data.attendance[date] = data.attendance[date] || {};
+      if (day[empId] === status) delete day[empId]; else day[empId] = status;   // tap again to clear
+      if (!Object.keys(day).length) delete data.attendance[date];
+      commit();
+    }
+    function markAllPresent() {
+      const date = attDate(); let n = 0;
+      for (const e of data.employees) {
+        if (statusFor(e.id, date) !== 'Unmarked') continue;
+        (data.attendance[date] = data.attendance[date] || {})[e.id] = 'Present'; n++;
+      }
+      commit(); if (n) toast(`Marked ${plural(n, 'employee')} present`, 'success');
+    }
+    function setLeaveStatus(id, status) {
+      const l = data.leaves.find(x => x.id === id); if (!l) return;
+      l.status = status; commit();
+      toast(status === 'Pending' ? 'Leave reopened' : `Leave ${status.toLowerCase()}`, 'success');
+    }
+    function notifyLeave(id) {
+      const l = data.leaves.find(x => x.id === id), emp = l && empById(l.empId); if (!emp) return;
+      const verb = { Approved: 'has been APPROVED', Rejected: 'has been REJECTED. Please contact HR for details', Pending: 'has been received and is pending approval' }[l.status];
+      openExternal(waLink(emp.phone, `Hi ${emp.name}, your ${l.type} request for ${rangeLabel(l)} ${verb}. \u2014 HR Desk`));
+    }
+    async function deleteLeave(id) {
+      const l = data.leaves.find(x => x.id === id), emp = l && empById(l.empId); if (!emp) return;
+      if (!(await confirmDialog('Delete leave request?', `${emp.name}: ${l.type}, ${rangeLabel(l)}.`, 'Delete', true))) return;
+      data.leaves = data.leaves.filter(x => x.id !== id); commit(); toast('Leave request deleted');
+    }
+    async function deleteEmployee(id) {
+      const e = empById(id); if (!e) return;
+      if (!(await confirmDialog(`Delete ${e.name}?`, 'Their attendance records and leave requests will be deleted too. This cannot be undone.', 'Delete', true))) return;
+      data.employees = data.employees.filter(x => x.id !== id);
+      data.leaves = data.leaves.filter(l => l.empId !== id);
+      for (const date of Object.keys(data.attendance)) { delete data.attendance[date][id]; if (!Object.keys(data.attendance[date]).length) delete data.attendance[date]; }
+      if (ui.editingId === id) stopEditing();
+      commit(); toast(`${e.name} deleted`);
+    }
+    function startEditing(id) {
+      const e = empById(id); if (!e) return;
+      ui.editingId = id;
+      $('#emp-name').value = e.name; $('#emp-role').value = e.role; $('#emp-dept').value = e.dept; $('#emp-phone').value = e.phone;
+      $('#emp-form-title').textContent = 'Edit employee';
+      $('#emp-submit').textContent = 'Save changes';
+      $('#emp-cancel').hidden = false;
+      $('#emp-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      $('#emp-name').focus({ preventScroll: true });
+    }
+    function stopEditing() {
+      ui.editingId = null; $('#emp-form').reset();
+      $('#emp-form-title').textContent = 'Add new employee';
+      $('#emp-submit').textContent = 'Add to directory';
+      $('#emp-cancel').hidden = true;
+    }
+    function shiftDate(n) { $('#att-date').value = addDays(attDate(), n); renderAttendance(); }
+
+    const actions = {
+      tab: id => switchTab(id),
+      mark: (id, status) => setMark(id, status),
+      'mark-all': markAllPresent,
+      'date-prev': () => shiftDate(-1),
+      'date-next': () => shiftDate(1),
+      'date-today': () => { $('#att-date').value = today; renderAttendance(); },
+      'leave-filter': id => { ui.leaveFilter = id; renderLeaves(); },
+      'leave-approve': id => setLeaveStatus(id, 'Approved'),
+      'leave-reject': id => setLeaveStatus(id, 'Rejected'),
+      'leave-reopen': id => setLeaveStatus(id, 'Pending'),
+      'leave-notify': notifyLeave,
+      'leave-delete': deleteLeave,
+      'emp-edit': startEditing,
+      'emp-cancel': stopEditing,
+      'emp-delete': deleteEmployee,
+      'emp-chat': id => { const e = empById(id); if (e) openExternal(waLink(e.phone)); },
+      'open-data': openDataMenu
+    };
+    document.addEventListener('click', e => {
+      const el = e.target.closest('[data-action]');
+      if (!el || !actions[el.dataset.action]) return;
+      actions[el.dataset.action](el.dataset.id, el.dataset.status, el);
+    });
+
+    /* =========================================================
+       Forms
+       ========================================================= */
+    $('#att-date').addEventListener('change', renderAttendance);
+
+    const leaveFrom = $('#leave-from'), leaveTo = $('#leave-to');
+    leaveFrom.addEventListener('change', () => { leaveTo.min = leaveFrom.value; if (leaveTo.value && leaveTo.value < leaveFrom.value) leaveTo.value = ''; });
+
+    $('#leave-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const empId = $('#leave-emp').value, from = leaveFrom.value, to = leaveTo.value || from;
+      if (!empById(empId)) return toast('Please select an employee.', 'error');
+      if (!isISO(from)) return toast('Please choose a start date.', 'error');
+      if (to < from) return toast('The end date cannot be before the start date.', 'error');
+      const clash = leaveConflict(empId, from, to);
+      if (clash) return toast(`${empById(empId).name} already has a ${clash.status.toLowerCase()} leave on those dates.`, 'error');
+      data.leaves.push({ id: uid(), empId, type: $('#leave-type').value, from, to, status: 'Pending', createdAt: Date.now() });
+      e.currentTarget.reset(); leaveFrom.value = today; leaveTo.min = today;
+      commit(); toast('Leave request submitted', 'success');
+    });
+
+    const phoneInput = $('#emp-phone');
+    phoneInput.addEventListener('input', () => phoneInput.setCustomValidity(''));
+    $('#emp-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const name = str($('#emp-name').value, 60), role = str($('#emp-role').value, 60), dept = $('#emp-dept').value, phone = digits(phoneInput.value);
+      if (!name) return toast('Please enter the full name.', 'error');
+      if (!role) return toast('Please enter a role.', 'error');
+      if (phoneInput.value.trim() && (phone.length < 8 || phone.length > 15)) {
+        phoneInput.setCustomValidity('Enter 8\u201315 digits including the country code.');
+        phoneInput.reportValidity(); return;
+      }
+      const dup = data.employees.find(x => x.id !== ui.editingId && x.name.toLowerCase() === name.toLowerCase() && x.role.toLowerCase() === role.toLowerCase() && x.dept === dept);
+      if (dup) return toast('This employee already exists.', 'error');
+      if (ui.editingId) {
+        Object.assign(empById(ui.editingId), { name, role, dept, phone });
+        stopEditing(); commit(); toast('Employee updated', 'success');
+      } else {
+        data.employees.push({ id: uid(), name, role, dept, phone });
+        e.currentTarget.reset(); commit(); toast(`${name} added`, 'success');
+      }
+    });
+
+    $('#search-emp').addEventListener('input', debounce(e => { ui.search = e.target.value.trim(); renderStaff(); }, 120));
+
+    /* =========================================================
+       Export, backup & restore
+       ========================================================= */
+    function csvCell(v) {
+      let s = String(v ?? '');
+      if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;                    // block spreadsheet formula injection
+      return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    }
+    const toCSV = rows => '\uFEFF' + rows.map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n';   // BOM so Excel reads UTF-8
+
+    const exporters = {
+      employees: () => toCSV([['Name', 'Role', 'Department', 'Phone'], ...sortedEmployees().map(e => [e.name, e.role, e.dept, e.phone ? '+' + e.phone : ''])]),
+      leaves: () => toCSV([['Employee', 'Role', 'Department', 'Leave type', 'From', 'To', 'Days', 'Status'],
+        ...data.leaves.slice().sort((a, b) => a.from.localeCompare(b.from)).map(l => { const e = empById(l.empId); return [e.name, e.role, e.dept, l.type, l.from, l.to, dayCount(l.from, l.to), l.status]; })]),
+      attendance: () => {
+        const rows = [];
+        for (const date of Object.keys(data.attendance).sort()) {
+          for (const e of sortedEmployees()) if (data.attendance[date][e.id]) rows.push([date, e.name, e.role, e.dept, data.attendance[date][e.id]]);
+        }
+        return toCSV([['Date', 'Employee', 'Role', 'Department', 'Status'], ...rows]);
+      }
+    };
+
+    async function copyText(text) {
+      try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
+    }
+    async function textFallbackDialog(filename, content) {
+      const ta = h('textarea', { readOnly: true, value: content, 'aria-label': filename });
+      const v = await showDialog({ title: 'Copy your data', body: h('div', {}, h('p', { text: `Saving files isn't available here. Copy this and paste it into a file named ${filename}.` }), ta),
+        actions: [{ label: 'Close', value: '', cls: 'ghost' }, { label: 'Copy', value: 'copy' }] });
+      if (v === 'copy') toast((await copyText(content)) ? 'Copied to clipboard' : 'Press and hold the text to copy it.', 'success');
+    }
+    /* Saves a file using the best method available: Capacitor share sheet -> Web Share -> download link -> copy dialog. */
+    async function saveFile(filename, mime, content) {
+      const cap = window.Capacitor, plugins = (cap && cap.Plugins) || {};
+      const native = !!(cap && cap.isNativePlatform && cap.isNativePlatform());
+      if (native && plugins.Filesystem && plugins.Share) {
+        try {
+          const r = await plugins.Filesystem.writeFile({ path: filename, data: content, directory: 'CACHE', encoding: 'utf8' });
+          await plugins.Share.share({ title: filename, url: r.uri });
+          return;
+        } catch (err) { if (/cancel/i.test(String(err && err.message))) return; }
+      }
+      const file = new File([content], filename, { type: mime });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: filename }); return; }
+        catch (err) { if (err && err.name === 'AbortError') return; }
+      }
+      if (!native) {                                              // normal browsers can download a Blob
+        const url = URL.createObjectURL(file);
+        const a = h('a', { href: url, download: filename });
+        document.body.append(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        toast(`${filename} downloaded`, 'success');
+        return;
+      }
+      await textFallbackDialog(filename, content);                // Android/iOS WebView cannot download Blobs
+    }
+
+    const stamp = () => today;
+    async function openDataMenu() {
+      const fileInput = h('input', { type: 'file', accept: 'application/json,.json', 'aria-label': 'Choose backup file' });
+      fileInput.addEventListener('change', async () => {
+        const f = fileInput.files[0]; if (!f) return;
+        dlg.close('');
+        try { await restoreBackup(await f.text()); } catch { toast('That file could not be read.', 'error'); }
+      });
+      const item = (label, value) => h('button', { type: 'button', class: 'btn ghost', 'data-value': value, text: label });
+      const body = h('div', { class: 'menu-list' },
+        item('Export employees (CSV)', 'employees'), item('Export leave requests (CSV)', 'leaves'), item('Export attendance (CSV)', 'attendance'),
+        item('Backup all data (JSON)', 'backup'),
+        h('label', { class: 'btn ghost' }, 'Restore from backup\u2026', fileInput),
+        item('Erase all data\u2026', 'erase'));
+      const choice = await showDialog({ title: 'Export & backup', body, actions: [{ label: 'Close', value: '', cls: 'ghost' }] });
+      if (exporters[choice]) {
+        if (choice === 'attendance' && !Object.keys(data.attendance).length) return toast('No attendance has been recorded yet.', 'error');
+        if (choice !== 'attendance' && !data[choice === 'employees' ? 'employees' : 'leaves'].length) return toast('Nothing to export yet.', 'error');
+        await saveFile(`mini-hr-${choice}-${stamp()}.csv`, 'text/csv', exporters[choice]());
+      } else if (choice === 'backup') {
+        await saveFile(`mini-hr-backup-${stamp()}.json`, 'application/json', JSON.stringify({ app: 'mini-hr-desk', version: 2, exportedAt: new Date().toISOString(), data }, null, 2));
+      } else if (choice === 'erase') {
+        if (await confirmDialog('Erase all data?', 'All employees, leave requests and attendance will be permanently deleted from this device.', 'Erase everything', true)) {
+          data = { employees: [], leaves: [], attendance: {} }; stopEditing(); commit(); toast('All data erased');
+        }
+      }
+    }
+    async function restoreBackup(text) {
+      let parsed; try { parsed = JSON.parse(text); } catch { return toast('That is not a valid backup file.', 'error'); }
+      const incoming = sanitize(parsed && parsed.data ? parsed.data : parsed);
+      if (!incoming.employees.length && !incoming.leaves.length) return toast('The backup file has no data.', 'error');
+      const ok = await confirmDialog('Restore this backup?', `It contains ${plural(incoming.employees.length, 'employee')} and ${plural(incoming.leaves.length, 'leave request')}. Your current data will be replaced.`, 'Restore');
+      if (!ok) return;
+      data = incoming; stopEditing(); commit(); toast('Backup restored', 'success');
+    }
+
+    /* =========================================================
+       Init
+       ========================================================= */
+    $('#emp-dept').replaceChildren(...DEPTS.map(d => h('option', { value: d, text: d })));
+    $('#leave-type').replaceChildren(...LEAVE_TYPES.map(t => h('option', { value: t, text: t })));
+    $('#att-date').value = today; leaveFrom.value = today; leaveTo.min = today;
+
+    // Keep "today" correct if the app stays open past midnight or resumes from the background.
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) return;
+      const now = toISO(new Date());
+      if (now === today) return;
+      const wasToday = $('#att-date').value === today;
+      today = now; if (wasToday) $('#att-date').value = today;
+      if (leaveFrom.value < today) { leaveFrom.value = today; leaveTo.min = today; }
       render();
-    }
-
-    function render() {
-      const query = document.getElementById('search-emp').value.toLowerCase();
-
-      document.getElementById('emp-count').textContent = employees.length;
-      document.getElementById('pending-count').textContent =
-        leaves.filter(l => l.status === 'Pending').length;
-
-      const select = document.getElementById('leave-emp');
-      select.innerHTML = '<option value="">Select Employee...</option>' +
-        employees.map(e => `<option value="${e.name}">${e.name}</option>`).join('');
-
-      const empList = document.getElementById('emp-list');
-      const filtered = employees.filter(e =>
-        e.name.toLowerCase().includes(query) || e.role.toLowerCase().includes(query)
-      );
-      empList.innerHTML = filtered.length ? filtered.map(e => `
-        <div class="list-item">
-          <div>
-            <strong>${e.name}</strong>
-            <div class="meta">${e.role} • ${e.dept}</div>
-          </div>
-          <button class="btn-sm btn-del" onclick="removeEmp(${e.id})">Remove</button>
-        </div>
-      `).join('') : '<div class="meta">No matching employees.</div>';
-
-      const leaveList = document.getElementById('leave-list');
-      leaveList.innerHTML = leaves.length ? leaves.map(l => `
-        <div class="list-item">
-          <div>
-            <strong>${l.empName}</strong> <span class="badge ${l.status}">${l.status}</span>
-            <div class="meta">${l.type} • ${l.date}</div>
-          </div>
-          <div class="actions">
-            ${l.status === 'Pending' ? `
-              <button class="btn-sm btn-approve" onclick="updateLeave(${l.id}, 'Approved')">Approve</button>
-              <button class="btn-sm btn-reject" onclick="updateLeave(${l.id}, 'Rejected')">Reject</button>
-            ` : ''}
-          </div>
-        </div>
-      `).join('') : '<div class="meta">No leave requests yet.</div>';
-    }
-
-    document.getElementById('emp-form').addEventListener('submit', e => {
-      e.preventDefault();
-      employees.push({
-        id: Date.now(),
-        name: document.getElementById('emp-name').value.trim(),
-        role: document.getElementById('emp-role').value.trim(),
-        dept: document.getElementById('emp-dept').value
-      });
-      e.target.reset();
-      save();
     });
 
-    document.getElementById('leave-form').addEventListener('submit', e => {
-      e.preventDefault();
-      const empName = document.getElementById('leave-emp').value;
-      if (!empName) return;
-      leaves.unshift({
-        id: Date.now(),
-        empName,
-        type: document.getElementById('leave-type').value,
-        date: document.getElementById('leave-date').value,
-        status: 'Pending'
-      });
-      e.target.reset();
-      save();
-    });
-
-    function removeEmp(id) {
-      employees = employees.filter(e => e.id !== id);
-      save();
-    }
-
-    function updateLeave(id, status) {
-      const item = leaves.find(l => l.id === id);
-      if (item) item.status = status;
-      save();
-    }
-
-    document.getElementById('search-emp').addEventListener('input', render);
+    persist();      // writes migrated/seeded data to the new storage key
     render();
+  })();
   </script>
 </body>
 </html>
